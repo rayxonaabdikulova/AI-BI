@@ -20,7 +20,8 @@ SECRET_KEY = os.environ.get(
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# rounds=10 keeps register/login snappy on free-tier hosts while remaining secure.
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto", bcrypt__rounds=10)
 security = HTTPBearer(auto_error=False)
 MAX_BCRYPT_PASSWORD_BYTES = 72
 

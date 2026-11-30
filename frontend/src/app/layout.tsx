@@ -16,9 +16,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AI-BI | AI Business Intelligence",
-  description:
-    "B2B platform for sales ingestion, cleaning, and AI-driven customer insights.",
+  title: "AI-BI",
+  description: "Upload sales data, segment customers, and review forecasts.",
 };
 
 export default function RootLayout({
@@ -32,6 +31,10 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        <link rel="preconnect" href="https://ai-bi.onrender.com" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://ai-bi.onrender.com" />
+      </head>
       <body className="flex min-h-full flex-col bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-50">
         <LanguageProvider>
           <AuthProvider>

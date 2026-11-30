@@ -5,6 +5,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/i18n/LanguageContext";
+import { wakeApiServer } from "@/lib/api";
 
 type AuthMode = "login" | "signup";
 
@@ -23,6 +24,10 @@ export default function LoginPage() {
     if (!initialized) return;
     if (token) router.replace("/dashboard");
   }, [initialized, token, router]);
+
+  useEffect(() => {
+    wakeApiServer();
+  }, []);
 
   useEffect(() => {
     setError(null);

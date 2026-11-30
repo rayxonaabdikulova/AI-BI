@@ -4,12 +4,13 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
 import axios from "axios";
-import { getApiBaseUrl } from "@/lib/api";
+import { AUTH_TIMEOUT_MS, getApiBaseUrl, wakeApiServer } from "@/lib/api";
 
 type AuthContextValue = {
   token: string | null;
@@ -33,12 +34,38 @@ type Credentials = {
   password: string;
 };
 
+async function postAuth<T>(path: string, body: Credentials): Promise<T> {
+  const apiBase = getApiBaseUrl();
+  const url = `${apiBase}${path}`;
+  try {
+    const { data } = await axios.post<T>(url, body, { timeout: AUTH_TIMEOUT_MS });
+    return data;
+  } catch (err) {
+    // One retry helps when Render free tier is waking up.
+    if (axios.isAxiosError(err) && !err.response) {
+      wakeApiServer();
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const { data } = await axios.post<T>(url, body, { timeout: AUTH_TIMEOUT_MS });
+      return data;
+    }
+    throw err;
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
     return localStorage.getItem(TOKEN_STORAGE_KEY);
   });
   const [initialized] = useState(true);
+
+  useEffect(() => {
+    // Keep free-tier API warm while the user is signed in.
+    if (!token) return;
+    wakeApiServer();
+    const id = window.setInterval(() => wakeApiServer(), 8 * 60 * 1000);
+    return () => window.clearInterval(id);
+  }, [token]);
 
   const persistToken = useCallback((newToken: string) => {
     setToken(newToken);
@@ -47,12 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (username: string, password: string) => {
-      // Resolve API URL at call time so SSR/hydration never freezes localhost.
-      const apiBase = getApiBaseUrl();
-      const body: Credentials = { username, password };
-      const { data } = await axios.post<TokenResponse>(`${apiBase}/api/login`, body, {
-        timeout: 120_000,
-      });
+      const data = await postAuth<TokenResponse>("/api/login", { username, password });
       if (!data?.access_token) {
         throw new Error("Login failed: token missing in response.");
       }
@@ -63,14 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const register = useCallback(
     async (username: string, password: string) => {
-      const apiBase = getApiBaseUrl();
-      const body: Credentials = { username, password };
-      // Prefer register-and-login if backend returns a token; otherwise register then login.
-      const { data } = await axios.post<TokenResponse & { message?: string; username?: string }>(
-        `${apiBase}/api/register`,
-        body,
-        { timeout: 120_000 },
-      );
+      const data = await postAuth<TokenResponse>("/api/register", { username, password });
       if (data?.access_token) {
         persistToken(data.access_token);
         return;
@@ -83,6 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     setToken(null);
     localStorage.removeItem(TOKEN_STORAGE_KEY);
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
   }, []);
 
   const value = useMemo<AuthContextValue>(

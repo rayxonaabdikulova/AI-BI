@@ -4,9 +4,6 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import axios from "axios";
-import jsPDF from "jspdf";
-import { toPng } from "html-to-image";
-import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
 import {
   AlertTriangle,
@@ -324,6 +321,10 @@ export default function DashboardPage() {
     }
     setError(null);
     try {
+      const [{ toPng }, { default: jsPDF }] = await Promise.all([
+        import("html-to-image"),
+        import("jspdf"),
+      ]);
       const imageData = await toPng(reportRoot, {
         cacheBust: true,
         pixelRatio: 2,
@@ -349,6 +350,7 @@ export default function DashboardPage() {
 
     setError(null);
     try {
+      const ExcelJS = (await import("exceljs")).default;
       const workbook = new ExcelJS.Workbook();
       const worksheet = workbook.addWorksheet("Customer Segments");
       worksheet.columns = [
