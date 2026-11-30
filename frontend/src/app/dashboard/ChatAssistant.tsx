@@ -104,7 +104,6 @@ export function ChatAssistant({ clusterData }: ChatProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const apiBase = useMemo(() => getApiBaseUrl(), []);
   const quickPrompts = useMemo(
     () => [t("dashboard.chat.quick.vip"), t("dashboard.chat.quick.risk"), t("dashboard.chat.quick.forecast")],
     [t],
@@ -145,7 +144,7 @@ export function ChatAssistant({ clusterData }: ChatProps) {
         .slice(-8)
         .map((m) => ({ role: m.role, content: m.content }));
       const { data } = await axios.post<ChatResponse>(
-        `${apiBase}/api/chat`,
+        `${getApiBaseUrl()}/api/chat`,
         {
           message: message,
           context_data: clusterData,

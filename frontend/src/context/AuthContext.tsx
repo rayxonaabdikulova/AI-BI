@@ -1,6 +1,13 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import axios from "axios";
 import { getApiBaseUrl } from "@/lib/api";
 
@@ -32,7 +39,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return localStorage.getItem(TOKEN_STORAGE_KEY);
   });
   const [initialized] = useState(true);
-  const apiBase = useMemo(() => getApiBaseUrl(), []);
 
   const persistToken = useCallback((newToken: string) => {
     setToken(newToken);
@@ -41,23 +47,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (username: string, password: string) => {
+      // Resolve API URL at call time so SSR/hydration never freezes localhost.
+      const apiBase = getApiBaseUrl();
       const body: Credentials = { username, password };
-      const { data } = await axios.post<TokenResponse>(`${apiBase}/api/login`, body);
+      const { data } = await axios.post<TokenResponse>(`${apiBase}/api/login`, body, {
+        timeout: 120_000,
+      });
       if (!data?.access_token) {
         throw new Error("Login failed: token missing in response.");
       }
       persistToken(data.access_token);
     },
-    [apiBase, persistToken],
+    [persistToken],
   );
 
   const register = useCallback(
     async (username: string, password: string) => {
+      const apiBase = getApiBaseUrl();
       const body: Credentials = { username, password };
-      await axios.post(`${apiBase}/api/register`, body);
+      // Prefer register-and-login if backend returns a token; otherwise register then login.
+      const { data } = await axios.post<TokenResponse & { message?: string; username?: string }>(
+        `${apiBase}/api/register`,
+        body,
+        { timeout: 120_000 },
+      );
+      if (data?.access_token) {
+        persistToken(data.access_token);
+        return;
+      }
       await login(username, password);
     },
-    [apiBase, login],
+    [login, persistToken],
   );
 
   const logout = useCallback(() => {
@@ -80,4 +100,3 @@ export function useAuth() {
   }
   return context;
 }
-

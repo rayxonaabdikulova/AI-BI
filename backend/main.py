@@ -787,15 +787,17 @@ def health_check() -> dict[str, str]:
 
 @app.post(
     "/api/register",
-    summary="Register a new user (in-memory store for development)",
+    response_model=TokenResponse,
+    summary="Register a new user and return a JWT access token",
     responses={400: {"description": "Username already taken or invalid input"}},
 )
-def api_register(body: UserCredentials) -> dict[str, str]:
+def api_register(body: UserCredentials) -> TokenResponse:
     try:
-        register_user(body.username, body.password)
+        register_user(body.username.strip(), body.password)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"username": body.username, "message": "User registered successfully"}
+    token = create_access_token({"sub": body.username.strip()})
+    return TokenResponse(access_token=token)
 
 
 @app.post(
@@ -805,14 +807,15 @@ def api_register(body: UserCredentials) -> dict[str, str]:
     responses={401: {"description": "Invalid username or password"}},
 )
 def api_login(body: UserCredentials) -> TokenResponse:
-    user = authenticate_user(body.username, body.password)
+    username = body.username.strip()
+    user = authenticate_user(username, body.password)
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    token = create_access_token({"sub": body.username})
+    token = create_access_token({"sub": username})
     return TokenResponse(access_token=token)
 
 

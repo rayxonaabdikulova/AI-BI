@@ -80,11 +80,14 @@ def _ensure_bcrypt_password_length(password: str) -> None:
 
 
 def register_user(username: str, password: str) -> None:
-    if username in fake_users_db:
+    cleaned = username.strip()
+    if not cleaned:
+        raise ValueError("Username is required")
+    if cleaned in fake_users_db:
         raise ValueError("Username already registered")
     _ensure_bcrypt_password_length(password)
-    fake_users_db[username] = {
-        "username": username,
+    fake_users_db[cleaned] = {
+        "username": cleaned,
         "hashed_password": get_password_hash(password),
     }
     _save_users_to_disk()

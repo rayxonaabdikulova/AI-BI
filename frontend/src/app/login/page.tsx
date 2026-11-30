@@ -22,21 +22,9 @@ export default function LoginPage() {
   const [loginPassword, setLoginPassword] = useState("");
   const [registerUsername, setRegisterUsername] = useState("");
   const [registerPassword, setRegisterPassword] = useState("");
-  const [loginInputLocked, setLoginInputLocked] = useState(true);
-  const [registerInputLocked, setRegisterInputLocked] = useState(true);
   const [busy, setBusy] = useState<"login" | "register" | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const resetFormState = useCallback(() => {
-    setLoginUsername("");
-    setLoginPassword("");
-    setRegisterUsername("");
-    setRegisterPassword("");
-    setLoginInputLocked(true);
-    setRegisterInputLocked(true);
-    setError(null);
-    setBusy(null);
-  }, []);
+  const [success, setSuccess] = useState<string | null>(null);
 
   const text = useMemo(
     () => ({
@@ -60,13 +48,19 @@ export default function LoginPage() {
       errorNetwork: tx(
         t,
         "auth.errorNetwork",
-        "Cannot reach the API server. Wait a moment and try again.",
+        "Cannot reach the API server. Wait a moment (Render free servers wake slowly) and try again.",
       ),
       errorCredentials: tx(
         t,
         "auth.errorCredentials",
         "Incorrect username or password. Create an account first if you are new.",
       ),
+      successSignup: tx(
+        t,
+        "auth.successSignup",
+        "Account created successfully. Opening dashboard...",
+      ),
+      successLogin: tx(t, "auth.successLogin", "Signed in. Opening dashboard..."),
       hint: tx(t, "auth.hint", "New here? Use Sign Up on the right first."),
     }),
     [t],
@@ -77,36 +71,31 @@ export default function LoginPage() {
     if (token) router.replace("/dashboard");
   }, [initialized, token, router]);
 
-  useEffect(() => {
-    // Ensure a clean form whenever this page is mounted or restored.
-    const onPageShow = () => resetFormState();
-    resetFormState();
-    window.addEventListener("pageshow", onPageShow);
-    return () => window.removeEventListener("pageshow", onPageShow);
-  }, [resetFormState]);
+  const mapAuthError = useCallback(
+    (err: unknown) => {
+      if (axios.isAxiosError(err)) {
+        if (!err.response) return text.errorNetwork;
+        const detail = err.response.data?.detail;
+        if (typeof detail === "string") return detail;
+        if (err.response.status === 401) return text.errorCredentials;
+        return text.errorDefault;
+      }
+      return err instanceof Error ? err.message : text.errorDefault;
+    },
+    [text.errorCredentials, text.errorDefault, text.errorNetwork],
+  );
 
   const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
+    setSuccess(null);
     setBusy("login");
     try {
       await login(loginUsername.trim(), loginPassword);
-      resetFormState();
+      setSuccess(text.successLogin);
       router.replace("/dashboard");
     } catch (err) {
-      if (axios.isAxiosError(err)) {
-        if (!err.response) {
-          setError(text.errorNetwork);
-        } else if (err.response.status === 401) {
-          const detail = err.response.data?.detail;
-          setError(typeof detail === "string" ? detail : text.errorCredentials);
-        } else {
-          const detail = err.response.data?.detail;
-          setError(typeof detail === "string" ? detail : text.errorDefault);
-        }
-      } else {
-        setError(err instanceof Error ? err.message : text.errorDefault);
-      }
+      setError(mapAuthError(err));
     } finally {
       setBusy(null);
     }
@@ -115,22 +104,14 @@ export default function LoginPage() {
   const handleRegister = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
+    setSuccess(null);
     setBusy("register");
     try {
       await register(registerUsername.trim(), registerPassword);
-      resetFormState();
+      setSuccess(text.successSignup);
       router.replace("/dashboard");
     } catch (err) {
-      if (axios.isAxiosError(err)) {
-        if (!err.response) {
-          setError(text.errorNetwork);
-        } else {
-          const detail = err.response.data?.detail;
-          setError(typeof detail === "string" ? detail : text.errorDefault);
-        }
-      } else {
-        setError(err instanceof Error ? err.message : text.errorDefault);
-      }
+      setError(mapAuthError(err));
     } finally {
       setBusy(null);
     }
@@ -181,6 +162,13 @@ export default function LoginPage() {
               </p>
             </div>
           ) : null}
+          {success ? (
+            <div className="sm:col-span-2">
+              <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">
+                {success}
+              </p>
+            </div>
+          ) : null}
 
           <form
             onSubmit={handleLogin}
@@ -190,12 +178,12 @@ export default function LoginPage() {
             <h2 className="text-xl font-semibold text-white">{text.loginTitle}</h2>
             <p className="mt-2 text-xs text-zinc-400">{text.hint}</p>
 
-            <label className="mt-5 block text-xs font-medium uppercase tracking-wider text-zinc-400">{text.username}</label>
+            <label className="mt-5 block text-xs font-medium uppercase tracking-wider text-zinc-400">
+              {text.username}
+            </label>
             <input
               value={loginUsername}
               onChange={(e) => setLoginUsername(e.target.value)}
-              onFocus={() => setLoginInputLocked(false)}
-              readOnly={loginInputLocked}
               name="login-username"
               autoComplete="username"
               required
@@ -203,13 +191,13 @@ export default function LoginPage() {
               placeholder="owner"
             />
 
-            <label className="mt-4 block text-xs font-medium uppercase tracking-wider text-zinc-400">{text.password}</label>
+            <label className="mt-4 block text-xs font-medium uppercase tracking-wider text-zinc-400">
+              {text.password}
+            </label>
             <input
               type="password"
               value={loginPassword}
               onChange={(e) => setLoginPassword(e.target.value)}
-              onFocus={() => setLoginInputLocked(false)}
-              readOnly={loginInputLocked}
               name="login-password"
               autoComplete="current-password"
               required
@@ -237,12 +225,12 @@ export default function LoginPage() {
               <h2 className="text-xl font-semibold text-white">{text.signupTitle}</h2>
             </div>
 
-            <label className="mt-5 block text-xs font-medium uppercase tracking-wider text-zinc-400">{text.username}</label>
+            <label className="mt-5 block text-xs font-medium uppercase tracking-wider text-zinc-400">
+              {text.username}
+            </label>
             <input
               value={registerUsername}
               onChange={(e) => setRegisterUsername(e.target.value)}
-              onFocus={() => setRegisterInputLocked(false)}
-              readOnly={registerInputLocked}
               name="register-username"
               autoComplete="username"
               required
@@ -250,13 +238,13 @@ export default function LoginPage() {
               placeholder="owner"
             />
 
-            <label className="mt-4 block text-xs font-medium uppercase tracking-wider text-zinc-400">{text.password}</label>
+            <label className="mt-4 block text-xs font-medium uppercase tracking-wider text-zinc-400">
+              {text.password}
+            </label>
             <input
               type="password"
               value={registerPassword}
               onChange={(e) => setRegisterPassword(e.target.value)}
-              onFocus={() => setRegisterInputLocked(false)}
-              readOnly={registerInputLocked}
               name="register-password"
               autoComplete="new-password"
               required

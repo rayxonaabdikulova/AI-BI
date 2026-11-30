@@ -283,7 +283,6 @@ export default function DashboardPage() {
   const [drilldownSortDir, setDrilldownSortDir] = useState<"asc" | "desc">("desc");
   const isAnalyzing = uploading || segmenting;
 
-  const apiBase = useMemo(() => getApiBaseUrl(), []);
   const numberLocale = useMemo(() => {
     if (language === "uz") return "uz-UZ";
     if (language === "ru") return "ru-RU";
@@ -420,7 +419,7 @@ export default function DashboardPage() {
         const formData = new FormData();
         formData.append("file", file);
 
-        const { data } = await axios.post<UploadApiResponse>(`${apiBase}/api/upload`, formData, {
+        const { data } = await axios.post<UploadApiResponse>(`${getApiBaseUrl()}/api/upload`, formData, {
           params: { numeric_imputation: "mean" },
           headers: { Authorization: "Bearer " + token },
         });
@@ -438,7 +437,7 @@ export default function DashboardPage() {
         setUploading(false);
       }
     },
-    [apiBase, logout, router, token],
+    [logout, router, token],
   );
 
   const onRunSegmentation = useCallback(async () => {
@@ -456,7 +455,7 @@ export default function DashboardPage() {
 
     try {
       const { data } = await axios.post<ClusterApiResponse>(
-        `${apiBase}/api/cluster`,
+        `${getApiBaseUrl()}/api/cluster`,
         {
           rows: uploadData.preview,
           n_clusters: 3,
@@ -485,7 +484,7 @@ export default function DashboardPage() {
     } finally {
       setSegmenting(false);
     }
-  }, [apiBase, logout, router, token, t, uploadData]);
+  }, [logout, router, token, t, uploadData]);
 
   const onGenerateForecast = useCallback(async () => {
     if (!uploadData?.preview?.length) {
@@ -507,7 +506,7 @@ export default function DashboardPage() {
     setIsLoadingForecast(true);
     try {
       const { data } = await axios.post<ForecastPoint[]>(
-        `${apiBase}/api/forecast`,
+        `${getApiBaseUrl()}/api/forecast`,
         {
           rows: uploadData.preview,
           date_col: inferred.dateCol,
@@ -532,7 +531,7 @@ export default function DashboardPage() {
     } finally {
       setIsLoadingForecast(false);
     }
-  }, [apiBase, logout, router, t, token, uploadData]);
+  }, [logout, router, t, token, uploadData]);
 
   const clusterInsights = useMemo(() => {
     if (!clusterResult?.cluster_labels?.length) return [];
